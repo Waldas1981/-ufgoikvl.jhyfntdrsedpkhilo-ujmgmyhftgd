@@ -48,6 +48,17 @@ https://raw.githubusercontent.com/Waldas1981/-ufgoikvl.jhyfntdrsedpkhilo-ujmgmyh
 …or create a new script in the Tampermonkey dashboard and paste the contents of
 [`GarticAutoDraw.user.js`](GarticAutoDraw.user.js).
 
+### 🚀 No userscript manager? Console edition
+
+Open garticphone.com → **F12 → Console**, paste this and press Enter:
+
+```js
+fetch('https://api.github.com/repos/Waldas1981/-ufgoikvl.jhyfntdrsedpkhilo-ujmgmyhftgd/contents/GarticAutoDraw.user.js?ref=arena/aa449155-ufgoikvl-jhyfntdrsedpkhilo-ujm',{headers:{Accept:'application/vnd.github.raw+json'}}).then(r=>r.text()).then(eval)
+```
+
+…or paste the whole of [`console.js`](console.js) (identical engine, boots directly —
+refresh the page to remove it). The console edition lasts only until you reload.
+
 ## 🕹 Usage
 
 1. Join a Gartic Phone room — the panel appears top-right.
