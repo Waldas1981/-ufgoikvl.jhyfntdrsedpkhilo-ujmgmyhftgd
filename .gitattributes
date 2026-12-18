@@ -1,0 +1,3 @@
+# Keep the Gradle wrapper scripts in platform-appropriate line endings.
+/gradlew text eol=lf
+*.bat text eol=crlf
