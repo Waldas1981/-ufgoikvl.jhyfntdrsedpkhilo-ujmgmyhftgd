@@ -25,7 +25,19 @@ jobs:
           cache: gradle
 
       - name: Build mod and sources
-        run: ./gradlew --no-daemon build
+        shell: bash
+        run: |
+          set +e
+          ./gradlew --no-daemon build > gradle-build.log 2>&1
+          build_status=$?
+          cat gradle-build.log
+          if [ "$build_status" -ne 0 ]; then
+            # Surface a short failure tail through check annotations as well as the job log.
+            tail -n 30 gradle-build.log | sed 's/%/%25/g; s/\r/%0D/g' | while IFS= read -r line; do
+              printf '::error::[Gradle] %s\n' "$line"
+            done
+            exit "$build_status"
+          fi
 
       - name: Save remapped mod jar
         uses: actions/upload-artifact@v4
