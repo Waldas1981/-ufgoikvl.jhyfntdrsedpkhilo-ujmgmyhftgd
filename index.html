@@ -354,6 +354,41 @@
   }, 1000);
 </script>
 
+<!-- demo socket: a fake game connection so ▶ Draw / live pill / Inspect work in this mock room -->
+<script>
+  (function () {
+    function DemoSocket() {
+      this.url = 'wss://' + location.host + '/socket.io/?EIO=4&transport=websocket';
+      this.readyState = 1; // OPEN
+      this._l = {};
+    }
+    DemoSocket.prototype.addEventListener = function (type, fn) {
+      (this._l[type] = this._l[type] || []).push(fn);
+    };
+    DemoSocket.prototype.removeEventListener = function (type, fn) {
+      const a = this._l[type] || [];
+      const i = a.indexOf(fn);
+      if (i >= 0) a.splice(i, 1);
+    };
+    DemoSocket.prototype.send = function () {}; // frames are logged by the Inspect tab
+    DemoSocket.prototype.close = function () { this.readyState = 3; };
+    DemoSocket.prototype.emit = function (data) {
+      (this._l.message || []).slice().forEach(fn => fn({ type: 'message', data: data }));
+    };
+    const demo = new DemoSocket();
+    window.WebSocket = DemoSocket;
+    window.__demoSocket = demo;
+    // After every script has loaded: "connect" and announce round 0, exactly
+    // what a real room does — so the panel sees a live socket and a turn.
+    window.addEventListener('load', function () {
+      try {
+        demo.send('40{"sid":"demo","upgrades":[],"pingInterval":25000,"pingTimeout":20000}');
+        demo.emit('42[2,11,{"turnNum":0,"turnMax":8,"animate":false}]');
+      } catch (e) {}
+    });
+  })();
+</script>
+
 <!-- the real userscript boots here: socket hook, glass panel, Inspect tab -->
 <script src="GarticAutoDraw.user.js"></script>
 </body>

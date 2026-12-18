@@ -95,6 +95,8 @@ The panel reads that automatically and shows it in a golden **📝 banner**:
   for the sentence to appear, searches, loads and draws. One sentence in, one picture out.
 
 Searches go straight from the page to `api.openverse.org` — no keys, no proxies.
+Openverse allows roughly **10 anonymous searches per day per IP**; if you hit the quota
+the status bar will say so — just drop an image directly instead.
 
 ## ⚙️ Options
 

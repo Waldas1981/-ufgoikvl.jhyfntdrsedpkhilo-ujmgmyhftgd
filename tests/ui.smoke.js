@@ -143,13 +143,16 @@ setTimeout(() => {
 
   t('inspect pane reports the live page', () => {
     document.querySelector('.gpa-tab[data-pane=inspect]').click();
-    if ($('p-sock').textContent !== 'not seen') throw new Error($('p-sock').textContent);
+    // the demo room announces its fake socket on load — it must be live now
+    const s = $('p-sock').textContent;
+    if (s !== 'OPEN') throw new Error('socket: ' + s);
     const cv = $('p-canvas').textContent;
     if (cv === 'not found') throw new Error('demo canvas not detected');
     if (!/880×500/.test(cv)) throw new Error(cv);
     if ($('p-ch').textContent !== '42[2,7,') throw new Error($('p-ch').textContent);
     if ($('p-fill').textContent !== 'yes — tool 8') throw new Error($('p-fill').textContent);
-    if (!$('gpa-frames').textContent.includes('no frames')) throw new Error('frames box unexpected');
+    // the demo's round announcement (ch2, ev11) must be in the frame log
+    if (!$('gpa-frames').textContent.includes('ch2')) throw new Error($('gpa-frames').textContent);
   });
 
   t('re-scan button runs', () => {

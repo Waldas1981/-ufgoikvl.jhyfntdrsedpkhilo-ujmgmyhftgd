@@ -779,10 +779,24 @@ if (isNode) {
 
     const nativeSend = WebSocket.prototype.send;
     const seen = new WeakSet();
+
+    // The room's socket may have been created BEFORE this script ran (console
+    // paste on an already-open room) — identify it by URL and grab it the
+    // first time it speaks, even if that's minutes after injection.
+    function isGameSocket(ws) {
+      try {
+        const u = String((ws && ws.url) || '');
+        return /gartic/i.test(u) || u.includes(location.host);
+      } catch (e) {
+        return false;
+      }
+    }
+
     WebSocket.prototype.send = function (data) {
       if (!seen.has(this)) {
         seen.add(this);
         this.addEventListener('message', e => watch(this, e.data, 'dn'));
+        if (isGameSocket(this)) socket = this;
       }
       watch(this, data, 'up');
       return nativeSend.call(this, data);
@@ -790,9 +804,10 @@ if (isNode) {
 
     function watch(ws, data, dir) {
       if (typeof data !== 'string') return;
-      if (data === '5' || data.startsWith('42[')) socket = ws;
+      if (data === '5' || data.startsWith('42[')) {
+        if (isGameSocket(ws) || !socket) socket = ws;
+      }
       if (!data.startsWith('42[')) return;
-      socket = ws;
       const ev = data.match(/^42\[(\d+),(7|11),/);
       if (ev) prefix = '42[' + ev[1] + ',7,';
       sniff(dir, data);
@@ -1028,7 +1043,7 @@ if (isNode) {
       say(`Searching a picture for “${short}”`);
       try {
         const r = await fetch(C.openverseUrl(p));
-        if (r.status === 429) throw new Error('search rate limit — wait a moment');
+        if (r.status === 429) throw new Error('search quota reached (~10/day) — try later or drop an image');
         if (!r.ok) throw new Error('image search is down');
         const cands = C.searchResults(await r.json()).slice(0, 3);
         if (!cands.length) throw new Error('no pictures found for that prompt');
@@ -1148,8 +1163,9 @@ if (isNode) {
       if (!image) return say('Drop an image first', 'warn');
       const canvas = gameCanvas();
       if (!canvas) return say('No drawing canvas found — open a Gartic Phone room first', 'warn');
-      if (!socket || socket.readyState !== 1) return say('Not connected — join a room first', 'warn');
-      if (!seenTurn) return say("Haven't seen the room's round yet — give it a second", 'warn');
+      if (!socket || socket.readyState !== 1)
+        return say('Not connected — join a room (🔎 Inspect shows why)', 'warn');
+      if (!seenTurn) return say('Round not detected yet — wait a second', 'warn');
 
       const game = props(canvas, 'setData');
       if (!game && doneLocked()) return say('Click the canvas once, then press Draw', 'warn');
@@ -1515,6 +1531,10 @@ if (isNode) {
       const time = $('m-time');
       const sock = $('m-sock');
       if (!round) return;
+      // Turn straight from the game's React state — the round is known even
+      // before any WebSocket frame arrives (console paste on a live room).
+      const bs = bgState();
+      if (bs && typeof bs.turnNum === 'number') noteTurn(bs.turnNum);
       round.textContent = seenTurn ? 'Round ' + (turn + 1) : 'Round —';
       const tl = timeLeft();
       time.textContent = tl > 0 ? '⏱ ' + fmtSecs(tl) : '⏱ —';
