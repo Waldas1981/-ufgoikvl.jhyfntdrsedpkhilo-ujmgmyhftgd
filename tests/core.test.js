@@ -116,6 +116,48 @@ test('makeFrame produces a parseable 42[...] frame', () => {
 });
 
 /* ------------------------------------------------------------------ */
+console.log('\n— prompt & image search —');
+
+test('promptOf trims the sentence from bgMode state', () => {
+  assert(C.promptOf({ previous: { data: '  a cat wearing a hat  ' } }) === 'a cat wearing a hat');
+});
+
+test('promptOf tolerates missing or odd state', () => {
+  assert(C.promptOf(null) === '');
+  assert(C.promptOf({}) === '');
+  assert(C.promptOf({ previous: {} }) === '');
+  assert(C.promptOf({ previous: { data: 42 } }) === '');
+  assert(C.promptOf({ previous: { data: '   ' } }) === '');
+});
+
+test('openverseUrl builds the documented search URL', () => {
+  const u = C.openverseUrl('red fox?');
+  assert(
+    u === 'https://api.openverse.org/v1/images/?q=red%20fox%3F&page=1&page_size=8&mature=false',
+    u
+  );
+  assert(C.openverseUrl('cat', 3).includes('&page=3'));
+});
+
+test('searchResults picks thumbnail or url and skips junk', () => {
+  const json = {
+    results: [
+      { thumbnail: 'https://x/t.jpg', url: 'https://x/f.jpg', title: 'A' },
+      { url: 'https://y/f.jpg' },
+      { thumbnail: 'not-a-url' },
+      { title: 'no image at all' },
+      null
+    ]
+  };
+  const out = C.searchResults(json);
+  assert(out.length === 2, 'got ' + out.length);
+  assert(out[0].src === 'https://x/t.jpg' && out[0].title === 'A');
+  assert(out[1].src === 'https://y/f.jpg');
+  assert(C.searchResults({}).length === 0);
+  assert(C.searchResults(null).length === 0);
+});
+
+/* ------------------------------------------------------------------ */
 console.log('\n— fill engine —');
 
 function syntheticImage(cols, rows, paint) {

@@ -64,6 +64,8 @@ setTimeout(() => {
     if ($('gpa-gap').value !== '150') throw new Error('gap=' + $('gpa-gap').value);
     if ($('gpa-gapv').textContent !== '6.7/s') throw new Error($('gpa-gapv').textContent);
     if (!$('gpa-despeckle').checked) throw new Error('despeckle should default on');
+    if ($('gpa-promptauto').checked) throw new Error('prompt auto should default off');
+    if (!$('gpa-prompt').hidden) throw new Error('prompt banner should start hidden');
   });
 
   console.log('\n— interactions —');
@@ -100,6 +102,11 @@ setTimeout(() => {
     a.dispatchEvent(new window.Event('change', { bubbles: true }));
     const s = JSON.parse(window.localStorage.getItem('gpa:v1'));
     if (s.auto !== true) throw new Error('auto not saved');
+    const pa = $('gpa-promptauto');
+    pa.checked = true;
+    pa.dispatchEvent(new window.Event('change', { bubbles: true }));
+    const s2 = JSON.parse(window.localStorage.getItem('gpa:v1'));
+    if (s2.promptAuto !== true) throw new Error('promptAuto not saved');
   });
 
   t('Ctrl+Shift+D hides and shows the panel', () => {

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Gartic AutoDraw — Image Painter + Inspect for Gartic Phone
 // @namespace    gartic-autodraw
-// @version      1.0.0
-// @description  Draws any image onto the Gartic Phone canvas. Glass control panel, live preview, speed control, round timer, and an Inspect tab with live WebSocket protocol diagnostics.
+// @version      1.1.0
+// @description  Draws any image onto the Gartic Phone canvas. Glass control panel, live preview, speed control, round timer, prompt→picture search, and an Inspect tab with live WebSocket protocol diagnostics.
 // @author       Waldas1981
 // @match        https://garticphone.com/*
 // @match        https://*.garticphone.com/*
@@ -507,6 +507,34 @@ function makeCore() {
   }
 
   /* ------------------------------------------------------------------ *
+   *  Prompt helpers — reading the sentence the game gave you, and the
+   *  Openverse image search used to illustrate it (free, CORS-enabled)
+   * ------------------------------------------------------------------ */
+
+  // The prompt lives in the game's React state on the canvas:
+  //   props(canvas, 'bgMode').previous.data
+  const promptOf = s =>
+    s && s.previous && typeof s.previous.data === 'string' ? s.previous.data.trim() : '';
+
+  const SEARCH_API = 'https://api.openverse.org/v1/images/';
+  const openverseUrl = (q, page) =>
+    SEARCH_API +
+    '?q=' + encodeURIComponent(q) +
+    '&page=' + (page || 1) +
+    '&page_size=8&mature=false';
+
+  // Turn an Openverse response into usable {src, title} candidates.
+  function searchResults(json) {
+    const list = (json && json.results) || [];
+    const out = [];
+    for (const r of list) {
+      const src = (r && (r.thumbnail || r.url)) || '';
+      if (/^https?:/i.test(src)) out.push({ src, title: (r && r.title) || '' });
+    }
+    return out;
+  }
+
+  /* ------------------------------------------------------------------ *
    *  planFromRGBA — the whole image → packet pipeline
    * ------------------------------------------------------------------ */
 
@@ -634,6 +662,10 @@ function makeCore() {
     buildFillV,
     buildStrokeV,
     makeFrame,
+    promptOf,
+    SEARCH_API,
+    openverseUrl,
+    searchResults,
     planFromRGBA,
     simulate
   };
@@ -708,6 +740,7 @@ if (isNode) {
       gap: 150,
       despeckle: true,
       auto: false,
+      promptAuto: false,
       pos: null,
       min: false
     };
@@ -771,6 +804,9 @@ if (isNode) {
     let autoKey = '';
     function onTurnChange(n, old) {
       log('round →', n + 1, old === n ? '(first seen)' : '');
+      // Prompt → image: the sentence for this round may land a beat after the
+      // turn changes, so poll briefly before searching.
+      if (state.promptAuto && !drawing) setTimeout(() => autoPrompt(n, 6), 600);
       if (state.auto && image && !drawing) {
         const key = n + ':' + picId;
         if (autoKey !== key) {
@@ -836,6 +872,10 @@ if (isNode) {
       if (!p || !p.timeStarted || !(p.value > 0)) return 0;
       return Math.max(0, p.value - (performance.now() - p.elapsedTime));
     }
+
+    // The sentence you were handed this round (from the game's React state).
+    const bgState = () => props(gameCanvas(), 'bgMode');
+    const currentPrompt = () => C.promptOf(bgState());
 
     /* ------------------------------------------------------------ *
      *  Image → plan
@@ -929,21 +969,88 @@ if (isNode) {
     async function setImage(src, name) {
       const img = new Image();
       let url = src;
-      if (/^https?:/i.test(src)) url = await resolveUrl(src);
-      await new Promise((resolve, reject) => {
-        img.onload = resolve;
-        img.onerror = () => reject(new Error("Couldn't load that image"));
+      if (/^https?:/i.test(src)) {
+        say('Loading…');
+        // fetch → blob first: CORS-clean, so the canvas never taints.
+        url = (await tryFetchBlob(src)) || (await resolveUrl(src));
+      }
+      const ok = await new Promise(resolve => {
+        img.onload = () => resolve(true);
+        img.onerror = () => resolve(false);
         img.src = url;
-      }).catch(err => {
-        say(err.message, 'err');
-        return null;
       });
-      if (!img.naturalWidth) return;
+      if (!ok || !img.naturalWidth) {
+        say("Couldn't load that image", 'err');
+        return false;
+      }
       image = img;
       picId++;
       invalidate();
       renderPreview();
       say(`Loaded ${name || 'image'} — press ▶ Draw`, 'ok');
+      return true;
+    }
+
+    // Fetch an image as a blob — same-origin afterwards, no tainted canvas.
+    async function tryFetchBlob(url) {
+      try {
+        const r = await fetch(url);
+        if (!r.ok) return null;
+        const b = await r.blob();
+        if (!b.size) return null;
+        if (b.type && !/^image\//.test(b.type)) return null; // it's a page, not a picture
+        return URL.createObjectURL(b);
+      } catch (e) {
+        return null; // no CORS — fall back to the GM bridge / plain <img>
+      }
+    }
+
+    let fetchingPrompt = false;
+
+    // Find a picture for the sentence the game gave you and draw it.
+    async function findPromptImage(andDraw) {
+      if (drawing || fetchingPrompt) return;
+      const p = currentPrompt();
+      if (!p) return say("No prompt seen yet — join a round first", 'warn');
+      fetchingPrompt = true;
+      const short = p.slice(0, 48) + (p.length > 48 ? '…' : '');
+      say(`Searching a picture for “${short}”`);
+      try {
+        const r = await fetch(C.openverseUrl(p));
+        if (r.status === 429) throw new Error('search rate limit — wait a moment');
+        if (!r.ok) throw new Error('image search is down');
+        const cands = C.searchResults(await r.json()).slice(0, 3);
+        if (!cands.length) throw new Error('no pictures found for that prompt');
+        for (const c of cands) {
+          if (drawing) return;
+          if (await setImage(c.src, c.title || 'prompt picture')) {
+            say(`Found a picture for “${short}” — drawing!`, 'ok');
+            if (andDraw) {
+              setTimeout(() => {
+                if (!drawing) start();
+              }, 350);
+            }
+            return;
+          }
+        }
+        throw new Error("couldn't load any of the top pictures");
+      } catch (e) {
+        lastError = 'prompt search: ' + ((e && e.message) || e);
+        say('Prompt search failed — ' + lastError, 'err');
+        log('prompt search error', e);
+      } finally {
+        fetchingPrompt = false;
+      }
+    }
+
+    // Auto mode for the prompt: wait until the sentence actually shows up.
+    async function autoPrompt(n, tries) {
+      if (!state.promptAuto || drawing || turn !== n) return;
+      if (!currentPrompt()) {
+        if (tries > 0) setTimeout(() => autoPrompt(n, tries - 1), 800);
+        return;
+      }
+      await findPromptImage(true);
     }
 
     function resolveUrl(url) {
@@ -1169,6 +1276,11 @@ if (isNode) {
 .gpa-pill.live i{background:#34d399;animation:gpa-pulse 1.6s infinite}
 @keyframes gpa-pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.45)}70%{box-shadow:0 0 0 6px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
 .gpa-pane{padding:10px 12px 4px;display:grid;gap:10px;align-content:start}
+.gpa-prompt{display:flex;align-items:center;gap:8px;background:linear-gradient(90deg,rgba(255,194,38,.16),rgba(255,120,41,.1));border:1px solid rgba(255,194,38,.4);border-radius:12px;padding:7px 9px}
+.gpa-prompt-t{flex:1;min-width:0;font-size:11.5px;font-weight:700;color:#ffd88a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gpa-prompt-t::before{content:'📝 ';font-weight:400}
+.gpa-prompt-b{flex:none;border:0;border-radius:8px;background:linear-gradient(135deg,#7c5cff,#22d3ee);color:#fff;font-size:10.5px;font-weight:800;padding:5px 10px;cursor:pointer;font-family:inherit;box-shadow:0 4px 12px -4px rgba(124,92,255,.8);transition:.15s;white-space:nowrap}
+.gpa-prompt-b:hover{filter:brightness(1.12);transform:translateY(-1px)}
 .gpa-drop{position:relative;border:1.5px dashed rgba(255,255,255,.16);border-radius:14px;background:rgba(255,255,255,.03);padding:14px 12px;text-align:center;cursor:pointer;transition:.2s;overflow:hidden}
 .gpa-drop:hover,.gpa-drop.over{border-color:rgba(34,211,238,.7);background:rgba(34,211,238,.07)}
 .gpa-dropico{font-size:26px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
@@ -1237,8 +1349,8 @@ if (isNode) {
   <div class="gpa-head" id="gpa-head">
     <div class="gpa-logo">🎨</div>
     <div class="gpa-brand">
-      <div class="gpa-name">Gartic AutoDraw <span class="gpa-ver">v1.0</span></div>
-      <div class="gpa-sub">image → canvas · live inspect</div>
+      <div class="gpa-name">Gartic AutoDraw <span class="gpa-ver">v1.1</span></div>
+      <div class="gpa-sub">image → canvas · prompt → picture · live inspect</div>
     </div>
     <button class="gpa-x" id="gpa-min" title="Hide (Ctrl+Shift+D)">–</button>
   </div>
@@ -1252,6 +1364,10 @@ if (isNode) {
     <span class="gpa-pill" id="m-sock"><i></i>offline</span>
   </div>
   <div class="gpa-pane" data-pane="draw">
+    <div class="gpa-prompt" id="gpa-prompt" hidden>
+      <span class="gpa-prompt-t" id="gpa-prompttext"></span>
+      <button class="gpa-prompt-b" id="gpa-promptfind" title="Find a picture for this prompt and draw it">🔍 Find</button>
+    </div>
     <div class="gpa-drop" id="gpa-drop">
       <canvas class="gpa-thumb" id="thumb" hidden></canvas>
       <div id="dropempty">
@@ -1284,6 +1400,7 @@ if (isNode) {
     <div class="gpa-toggles">
       <label class="gpa-sw"><input type="checkbox" id="gpa-despeckle" /><i></i>Clean pixels</label>
       <label class="gpa-sw"><input type="checkbox" id="gpa-auto" /><i></i>Auto each round</label>
+      <label class="gpa-sw"><input type="checkbox" id="gpa-promptauto" /><i></i>Prompt → image</label>
     </div>
     <div class="gpa-chips">
       <span class="gpa-chip" id="c-colors">🎨 —</span>
@@ -1400,6 +1517,15 @@ if (isNode) {
           chip.innerHTML = 'ETA <b>~' + Math.round((left * state.gap) / 1000) + 's</b>';
         }
       }
+      // The prompt banner: show whatever sentence the game handed us.
+      const pbox = $('gpa-prompt');
+      if (pbox) {
+        const p = currentPrompt();
+        const show = !!p;
+        if (pbox.hidden === show) pbox.hidden = !show;
+        const pt = $('gpa-prompttext');
+        if (pt && p && pt.textContent !== p) pt.textContent = p;
+      }
       if (curPane === 'inspect') updateInspect();
     }
 
@@ -1503,6 +1629,8 @@ if (isNode) {
       if (d) d.checked = !!state.despeckle;
       const a = $('gpa-auto');
       if (a) a.checked = !!state.auto;
+      const pa = $('gpa-promptauto');
+      if (pa) pa.checked = !!state.promptAuto;
     }
 
     function mount() {
@@ -1593,6 +1721,12 @@ if (isNode) {
         state.auto = e.target.checked;
         save();
       });
+      $('gpa-promptauto').addEventListener('change', e => {
+        state.promptAuto = e.target.checked;
+        save();
+        if (state.promptAuto) say('Prompt → image on — I’ll fetch a picture each round', 'ok');
+      });
+      $('gpa-promptfind').addEventListener('click', () => findPromptImage(true));
 
       // Drop zone
       const drop = $('gpa-drop');

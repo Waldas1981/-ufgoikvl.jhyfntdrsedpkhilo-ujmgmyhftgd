@@ -11,6 +11,9 @@
 ## ✨ Features
 
 - 🖼 **Any image source** — drag & drop, `Ctrl+V` paste, file picker, or a direct link
+- 📝 **Prompt → picture** — the panel **reads the sentence the game gives you** (from its React
+  state) and shows it in a banner; one click — or the *Prompt → image* toggle — searches
+  [Openverse](https://openverse.org) for a matching picture and draws it
 - 👁 **Live preview** — see the exact quantized pixels that will be drawn, *before* you commit
 - 🎨 **Color modes** — the game's 18-color palette, or True Color 16 / 32 / 64 (median cut)
 - 🧹 **Clean pixels** — one-click despeckle removes noise so lone dots don't burn packets
@@ -62,13 +65,32 @@ refresh the page to remove it). The console edition lasts only until you reload.
 ## 🕹 Usage
 
 1. Join a Gartic Phone room — the panel appears top-right.
-2. **Drop / paste / click** an image (or paste a link and press `⏎`).
+2. **Drop / paste / click** an image (or paste a link and press `⏎`) — *or* let the
+   📝 prompt banner do it for you (see below).
 3. Pick **Detail**, **Colors**, **Fit** and **Speed** — the preview re-renders instantly.
 4. Press **▶ Draw**. Watch the progress bar; pause/stop/undo any time.
 5. Open the **🔎 Inspect** tab anytime to see what's actually going over the wire.
 
 > **Tip:** enable *Auto each round* once you trust the settings — it will paint each
 > new round by itself.
+
+## 📝 Prompt → picture
+
+Every round the game hands you a sentence in its React state:
+
+```js
+props(canvas, 'bgMode').previous.data   // → "a cat wearing a top hat"
+```
+
+The panel reads that automatically and shows it in a golden **📝 banner**:
+
+- **🔍 Find** — searches Openverse (free, no key, CORS-enabled) for the sentence,
+  takes the top results, loads the first picture that works — *as a blob, so the canvas
+  never taints* — and starts drawing it.
+- **Prompt → image** toggle — the same thing automatically: on every new round it waits
+  for the sentence to appear, searches, loads and draws. One sentence in, one picture out.
+
+Searches go straight from the page to `api.openverse.org` — no keys, no proxies.
 
 ## ⚙️ Options
 
@@ -80,6 +102,7 @@ refresh the page to remove it). The console edition lasts only until you reload.
 | **Speed** | Milliseconds between packets. 125 ms ≈ 8/s (server max), 400 ms = careful & stealthy. |
 | **Clean pixels** | Despeckle: lone pixels adopt their most common neighbor — fewer packets, cleaner art. |
 | **Auto each round** | Starts drawing ~0.7 s after a new round is detected. |
+| **Prompt → image** | Each round: read your sentence → search Openverse → load → draw. Off by default. |
 
 ## 🔎 Inspect
 
