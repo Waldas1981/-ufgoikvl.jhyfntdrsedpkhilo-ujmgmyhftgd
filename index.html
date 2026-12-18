@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Gartic AutoDraw — live panel demo</title>
+<style>
+  :root {
+    --navy: #1b2447;
+    --navy-2: #141b38;
+    --ink: #0d1226;
+    --line: rgba(255, 255, 255, .1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background:
+      radial-gradient(1200px 600px at 80% -10%, #2a3568 0%, transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, #26305e 0%, transparent 55%),
+      linear-gradient(160deg, var(--navy), var(--navy-2));
+    color: #e8ecff;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* ---------- top bar ---------- */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 22px;
+    background: rgba(9, 12, 28, .55);
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+  }
+  .logo {
+    font-weight: 900;
+    font-size: 20px;
+    letter-spacing: .5px;
+    background: linear-gradient(90deg, #ffd24a, #ff7a59);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 2px 6px rgba(255, 140, 60, .35));
+  }
+  .logo span { font-weight: 400; font-size: 13px; color: #9aa4d0; -webkit-text-fill-color: #9aa4d0; margin-left: 6px; }
+  .room {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 13px;
+    color: #aab4e2;
+  }
+  .chip {
+    background: rgba(255, 255, 255, .08);
+    border: 1px solid var(--line);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #dfe5ff;
+  }
+  .chip.timer { color: #ffd24a; min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
+  .avatars { display: flex; }
+  .avatars i {
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 2px solid var(--navy);
+    margin-left: -7px;
+    display: grid; place-items: center;
+    font-style: normal; font-size: 13px;
+    background: #39427a;
+  }
+
+  /* ---------- main ---------- */
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 86px;
+    gap: 16px;
+    padding: 18px 22px;
+    max-width: 1180px;
+    width: 100%;
+    margin: 0 auto;
+    min-height: 0;
+  }
+  .board {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 30px 60px -25px rgba(0, 0, 0, .7);
+    overflow: hidden;
+    position: relative;
+    border: 4px solid #0e1430;
+  }
+  #game-canvas { display: block; width: 100%; height: auto; }
+  .prompt {
+    position: absolute;
+    top: 12px; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(13, 18, 48, .88);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 7px 16px;
+    border-radius: 999px;
+    box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .6);
+  }
+
+  /* ---------- right rail ---------- */
+  aside {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+  }
+  .tools {
+    background: rgba(9, 12, 28, .55);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 8px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .tool {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    display: grid; place-items: center;
+    font-size: 17px;
+    cursor: pointer;
+    background: rgba(255, 255, 255, .06);
+    border: 1px solid transparent;
+    transition: .15s;
+  }
+  .tool:hover { background: rgba(255, 255, 255, .14); }
+  .tool.on {
+    background: linear-gradient(180deg, #6d5df6, #4f46e5);
+    border-color: rgba(255, 255, 255, .25);
+    box-shadow: 0 6px 16px -6px rgba(109, 93, 246, .9);
+  }
+  .palette {
+    background: rgba(9, 12, 28, .55);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 8px 7px;
+    display: grid;
+    grid-template-columns: repeat(2, 18px);
+    gap: 6px;
+  }
+  .palette i {
+    width: 18px; height: 18px;
+    border-radius: 5px;
+    cursor: pointer;
+    border: 1.5px solid rgba(255, 255, 255, .18);
+    transition: transform .12s;
+  }
+  .palette i:hover { transform: scale(1.2); }
+  .palette i.on { border-color: #fff; transform: scale(1.15); box-shadow: 0 0 0 2px #6d5df6; }
+
+  /* ---------- bottom ---------- */
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 22px 18px;
+    max-width: 1180px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .done {
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 800;
+    border: 0;
+    padding: 12px 42px;
+    border-radius: 14px;
+    cursor: pointer;
+    box-shadow: 0 12px 28px -10px rgba(34, 197, 94, .9);
+    transition: .15s;
+    letter-spacing: .5px;
+  }
+  .done:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .hint {
+    font-size: 12.5px;
+    color: #8f99c9;
+    line-height: 1.5;
+    text-align: right;
+  }
+  .hint b { color: #cdd5ff; }
+  .hint code {
+    font-family: ui-monospace, Menlo, monospace;
+    background: rgba(255, 255, 255, .08);
+    padding: 1px 6px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    color: #9ff0d8;
+  }
+  @media (max-width: 760px) {
+    main { grid-template-columns: 1fr; }
+    aside { flex-direction: row; flex-wrap: wrap; }
+    .palette { grid-template-columns: repeat(9, 18px); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Gartic Phone <span>· demo stage</span></div>
+  <div class="room">
+    <span class="chip">0105C2FE</span>
+    <span class="chip timer" id="timer">0:45</span>
+    <div class="avatars"><i>🦊</i><i>🐸</i><i>🐙</i><i>+3</i></div>
+  </div>
+</header>
+
+<main>
+  <div class="board drawingContainer">
+    <div class="prompt">✍️ “a cat waiting for its treat”</div>
+    <canvas id="game-canvas" width="880" height="500"></canvas>
+  </div>
+  <aside>
+    <div class="tools">
+      <div class="tool on" title="Pencil">✏️</div>
+      <div class="tool" title="Brush">🖌️</div>
+      <div class="tool fil" title="Bucket">🪣</div>
+      <div class="tool" title="Eraser">🧽</div>
+      <div class="tool" title="Text">🔤</div>
+      <div class="tool" title="Undo">↩️</div>
+    </div>
+    <div class="palette" id="palette"></div>
+  </aside>
+</main>
+
+<footer>
+  <button class="done">Done ✓</button>
+  <div class="hint">
+    <b>This is the live demo of the panel</b> — drop an image on it to see the preview pipeline.<br />
+    Install the real thing with Tampermonkey on <code>garticphone.com</code> · toggle the panel with <code>Ctrl+Shift+D</code>
+  </div>
+</footer>
+
+<script>
+  /* --- palette dots (the game's 18 colors) --- */
+  const COLORS = ['#000000','#666666','#0050CD','#FFFFFF','#AAAAAA','#26C9FF','#017420','#990000','#964112',
+                  '#11B03C','#FF0013','#FF7829','#B0701C','#99004E','#CB5A57','#FFC126','#FF008F','#FEAFA8'];
+  const pal = document.getElementById('palette');
+  COLORS.forEach((c, i) => {
+    const dot = document.createElement('i');
+    dot.style.background = c;
+    if (i === 15) dot.classList.add('on');
+    dot.title = c;
+    dot.onclick = () => {
+      pal.querySelectorAll('i').forEach(x => x.classList.remove('on'));
+      dot.classList.add('on');
+    };
+    pal.appendChild(dot);
+  });
+
+  /* --- a friendly cat, drawn the way a player would --- */
+  (function drawCat() {
+    const cv = document.getElementById('game-canvas');
+    const ctx = cv.getContext && cv.getContext('2d');
+    if (!ctx) return; // canvas unavailable (headless test environments)
+    const W = cv.width, H = cv.height;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, W, H);
+
+    const stroke = (w, color) => { ctx.lineWidth = w; ctx.strokeStyle = color || '#000'; ctx.lineJoin = ctx.lineCap = 'round'; };
+    const fill = c => { ctx.fillStyle = c; };
+
+    // tail
+    stroke(14);
+    ctx.beginPath();
+    ctx.moveTo(620, 385);
+    ctx.quadraticCurveTo(720, 380, 705, 295);
+    ctx.quadraticCurveTo(700, 255, 668, 262);
+    ctx.stroke();
+
+    // body
+    fill('#FFC126'); stroke(8);
+    ctx.beginPath();
+    ctx.ellipse(470, 375, 135, 95, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+
+    // paws
+    fill('#FFC126');
+    for (const px of [405, 535]) {
+      ctx.beginPath();
+      ctx.ellipse(px, 452, 38, 24, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+    }
+
+    // ears
+    fill('#FFC126');
+    ctx.beginPath(); ctx.moveTo(360, 175); ctx.lineTo(345, 88); ctx.lineTo(425, 130); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(580, 175); ctx.lineTo(595, 88); ctx.lineTo(515, 130); ctx.closePath(); ctx.fill(); ctx.stroke();
+    fill('#FEAFA8');
+    ctx.beginPath(); ctx.moveTo(368, 158); ctx.lineTo(361, 110); ctx.lineTo(405, 134); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(572, 158); ctx.lineTo(579, 110); ctx.lineTo(535, 134); ctx.closePath(); ctx.fill();
+
+    // head
+    fill('#FFC126'); stroke(8);
+    ctx.beginPath();
+    ctx.ellipse(470, 235, 118, 102, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+
+    // eyes
+    fill('#000');
+    ctx.beginPath(); ctx.ellipse(425, 222, 14, 18, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.beginPath(); ctx.ellipse(515, 222, 14, 18, 0, 0, Math.PI * 2); ctx.fill();
+    fill('#fff');
+    ctx.beginPath(); ctx.arc(430, 216, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(520, 216, 5, 0, Math.PI * 2); ctx.fill();
+
+    // nose + mouth
+    fill('#CB5A57'); stroke(4);
+    ctx.beginPath();
+    ctx.moveTo(455, 262); ctx.lineTo(485, 262); ctx.lineTo(470, 276);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    stroke(5);
+    ctx.beginPath(); ctx.arc(455, 285, 18, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.arc(485, 285, 18, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+
+    // whiskers
+    stroke(4);
+    for (const [x, dir] of [[352, -1], [588, 1]]) {
+      for (const dy of [-14, 0, 14]) {
+        ctx.beginPath();
+        ctx.moveTo(x, 250 + dy * 0.4);
+        ctx.quadraticCurveTo(x + dir * 45, 250 + dy, x + dir * 95, 246 + dy * 1.6);
+        ctx.stroke();
+      }
+    }
+
+    // little treat on the floor
+    fill('#964112'); stroke(6);
+    ctx.beginPath();
+    ctx.ellipse(690, 445, 26, 16, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    stroke(3, '#7a3210');
+    ctx.beginPath(); ctx.moveTo(678, 441); ctx.lineTo(702, 449); ctx.stroke();
+  })();
+
+  /* --- countdown timer, purely cosmetic --- */
+  let left = 45;
+  setInterval(() => {
+    left = left > 0 ? left - 1 : 45;
+    document.getElementById('timer').textContent = '0:' + String(left).padStart(2, '0');
+  }, 1000);
+</script>
+
+<!-- the real userscript boots here: socket hook, glass panel, Inspect tab -->
+<script src="GarticAutoDraw.user.js"></script>
+</body>
+</html>
