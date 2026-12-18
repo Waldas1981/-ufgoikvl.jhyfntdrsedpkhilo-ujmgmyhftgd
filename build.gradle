@@ -31,11 +31,15 @@ base {
 	archivesName = project.archives_base_name
 }
 
+def modVersion = project.version
+
+def archiveName = project.archives_base_name
+
 processResources {
-	inputs.property "version", project.version
+	inputs.property "version", modVersion
 
 	filesMatching("fabric.mod.json") {
-		expand "version": project.version
+		expand "version": modVersion
 	}
 }
 
@@ -50,8 +54,10 @@ java {
 }
 
 jar {
+	inputs.property "archivesName", archiveName
+
 	from("LICENSE") {
-		rename { "${it}_${project.archives_base_name}" }
+		rename { "${it}_${archiveName}" }
 	}
 }
 
