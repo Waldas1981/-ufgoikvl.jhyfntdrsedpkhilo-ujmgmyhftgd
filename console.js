@@ -1,5 +1,5 @@
 /*
- *  Gartic AutoDraw — CONSOLE EDITION (v1.1)
+ *  Gartic AutoDraw — CONSOLE EDITION (v1.1.1)
  *  ───────────────────────────────────────────
  *  Paste this whole file into the DevTools console (F12) on garticphone.com
  *  and press Enter. No Tampermonkey needed. Refresh to remove it.
@@ -12,7 +12,7 @@
 // ==UserScript==
 // @name         Gartic AutoDraw — Image Painter + Inspect for Gartic Phone
 // @namespace    gartic-autodraw
-// @version      1.1.0
+// @version      1.1.1
 // @description  Draws any image onto the Gartic Phone canvas. Glass control panel, live preview, speed control, round timer, prompt→picture search, and an Inspect tab with live WebSocket protocol diagnostics.
 // @author       Waldas1981
 // @match        https://garticphone.com/*
@@ -1281,7 +1281,7 @@ if (isNode) {
 #gpa-root{position:fixed;top:0;left:0;width:0;height:0;z-index:2147483000;font-family:Inter,-apple-system,'Segoe UI',Roboto,system-ui,sans-serif;--ac:#7c5cff;--ac2:#22d3ee}
 #gpa-root *{box-sizing:border-box;margin:0;padding:0}
 #gpa-root [hidden]{display:none!important}
-.gpa-panel{position:absolute;top:64px;right:14px;width:318px;color:#e7eaf3;background:linear-gradient(168deg,rgba(26,28,42,.97),rgba(12,14,22,.97));border:1px solid rgba(255,255,255,.1);border-radius:18px;box-shadow:0 30px 70px -18px rgba(0,0,0,.75),0 0 0 .5px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.07);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);overflow:hidden;animation:gpa-in .38s cubic-bezier(.2,.9,.3,1.15)}
+.gpa-panel{position:fixed;top:64px;right:14px;width:318px;color:#e7eaf3;background:linear-gradient(168deg,rgba(26,28,42,.97),rgba(12,14,22,.97));border:1px solid rgba(255,255,255,.1);border-radius:18px;box-shadow:0 30px 70px -18px rgba(0,0,0,.75),0 0 0 .5px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.07);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);overflow:hidden;animation:gpa-in .38s cubic-bezier(.2,.9,.3,1.15)}
 #gpa-root.gpa-moved .gpa-panel{right:auto}
 @keyframes gpa-in{from{opacity:0;transform:translateY(-10px) scale(.96)}to{opacity:1;transform:none}}
 .gpa-head{display:flex;align-items:center;gap:10px;padding:12px 12px 11px;background:linear-gradient(100deg,rgba(124,92,255,.22),rgba(34,211,238,.13) 70%,transparent);border-bottom:1px solid rgba(255,255,255,.08);cursor:move;user-select:none;touch-action:none}
@@ -1365,7 +1365,7 @@ if (isNode) {
 .gpa-frames div{display:flex;gap:8px;white-space:nowrap}
 .gpa-frames .up{color:#7dd3fc}.gpa-frames .dn{color:#c4b5fd}
 .gpa-frames .none{color:#5e677e;justify-content:center}
-.gpa-fab{position:fixed;right:16px;bottom:16px;width:50px;height:50px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:linear-gradient(135deg,#7c5cff,#22d3ee);font-size:22px;cursor:pointer;box-shadow:0 14px 34px -10px rgba(124,92,255,.9);animation:gpa-in .3s;transition:.18s;z-index:2147483001}
+.gpa-fab{position:fixed;right:16px;bottom:16px;display:inline-flex;align-items:center;justify-content:center;width:50px;height:50px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:linear-gradient(135deg,#7c5cff,#22d3ee);font-size:22px;cursor:pointer;box-shadow:0 14px 34px -10px rgba(124,92,255,.9);animation:gpa-in .3s;transition:.18s;z-index:2147483001}
 .gpa-fab:hover{transform:scale(1.08) rotate(8deg)}
 #gpa-root.gpa-busy .gpa-drop,#gpa-root.gpa-busy .gpa-row,#gpa-root.gpa-busy .gpa-toggles{pointer-events:none;opacity:.55}
 #gpa-root.gpa-hide .gpa-panel{display:none}
@@ -1664,12 +1664,15 @@ if (isNode) {
       if (pa) pa.checked = !!state.promptAuto;
     }
 
+    let metaTimer = null;
     function mount() {
-      if ($('gpa-root')) return;
-      const style = document.createElement('style');
-      style.id = 'gpa-style';
-      style.textContent = CSS;
-      document.documentElement.appendChild(style);
+      if (!$('gpa-style')) {
+        const style = document.createElement('style');
+        style.id = 'gpa-style';
+        style.textContent = CSS;
+        document.documentElement.appendChild(style);
+      }
+      if ($('gpa-root')) return; // panel + wiring intact
 
       const root = document.createElement('div');
       root.id = 'gpa-root';
@@ -1688,8 +1691,9 @@ if (isNode) {
       }
       syncControls();
       wire();
-      setInterval(updateMeta, 400);
-      say('Drop an image to begin');
+      if (metaTimer) clearInterval(metaTimer);
+      metaTimer = setInterval(updateMeta, 400);
+      if (!image) say('Drop an image to begin');
     }
 
     function setPane(name) {
@@ -1882,6 +1886,14 @@ if (isNode) {
      * ------------------------------------------------------------ */
     mount();
     log('ready — panel mounted (Ctrl+Shift+D to toggle)');
+    // If the game's own rerenders ever wipe our DOM, put the panel straight back.
+    setInterval(() => {
+      if (!$('gpa-root') || !$('gpa-style')) {
+        mount();
+        setBusy(drawing ? (paused ? 'paused' : 'drawing') : 'idle');
+        log('panel re-mounted after DOM wipe');
+      }
+    }, 3000);
   }
 
   /* ---------------------------------------------------------------- *

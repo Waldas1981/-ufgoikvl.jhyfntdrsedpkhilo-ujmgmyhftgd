@@ -121,6 +121,22 @@ setTimeout(() => {
     if ($('gpa-root').classList.contains('gpa-hide')) throw new Error('not shown again');
   });
 
+  t('panel is viewport-anchored — never off-screen', () => {
+    // regression guard: absolute inside the 0×0 root computed to left:-332px
+    const pos = window.getComputedStyle($('gpa-panel')).position;
+    if (pos !== 'fixed') throw new Error('panel position: ' + pos);
+  });
+
+  t('minimize hides the panel, FAB (outside the panel) restores it', () => {
+    if ($('gpa-fab').closest('.gpa-panel')) throw new Error('FAB must live outside the panel');
+    $('gpa-min').click();
+    if (!$('gpa-root').classList.contains('gpa-hide')) throw new Error('panel not hidden');
+    if ($('gpa-fab').hidden) throw new Error('FAB should be visible while hidden');
+    $('gpa-fab').click();
+    if ($('gpa-root').classList.contains('gpa-hide')) throw new Error('panel not restored');
+    if (!$('gpa-fab').hidden) throw new Error('FAB should hide again');
+  });
+
   t('Draw without an image is refused', () => {
     $('gpa-start').click();
     const s = $('gpa-status').textContent;
