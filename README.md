@@ -51,16 +51,20 @@ https://raw.githubusercontent.com/Waldas1981/-ufgoikvl.jhyfntdrsedpkhilo-ujmgmyh
 …or create a new script in the Tampermonkey dashboard and paste the contents of
 [`GarticAutoDraw.user.js`](GarticAutoDraw.user.js).
 
-### 🚀 No userscript manager? Console edition
+### 🚀 All-in-one: one line, does everything
 
-Open garticphone.com → **F12 → Console**, paste this and press Enter:
+Open garticphone.com → **F12 → Console**, paste this **single line** and press Enter:
 
 ```js
-fetch('https://api.github.com/repos/Waldas1981/-ufgoikvl.jhyfntdrsedpkhilo-ujmgmyhftgd/contents/GarticAutoDraw.user.js?ref=arena/aa449155-ufgoikvl-jhyfntdrsedpkhilo-ujm',{headers:{Accept:'application/vnd.github.raw+json'}}).then(r=>r.text()).then(eval)
+fetch('https://api.github.com/repos/Waldas1981/-ufgoikvl.jhyfntdrsedpkhilo-ujmgmyhftgd/contents/console.js?ref='+encodeURIComponent('arena/aa449155-ufgoikvl-jhyfntdrsedpkhilo-ujm'),{headers:{Accept:'application/vnd.github.raw+json'}}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.text()}).then(eval).catch(e=>console.error('❌ AutoDraw failed:',e))
 ```
 
-…or paste the whole of [`console.js`](console.js) (identical engine, boots directly —
-refresh the page to remove it). The console edition lasts only until you reload.
+That one line fetches the whole tool (`console.js`) and boots it — **panel + image drawing +
+📝 prompt→picture + 🔎 inspect**, everything in one paste. Refresh the page to remove it.
+
+> Tested from the repo: HTTP 200, byte-identical to `console.js`, syntax-checked.
+> The `?ref=` + `Accept: …raw+json` pattern handles the slash in the branch name that broke
+> the old `raw.githubusercontent.com` link.
 
 ## 🕹 Usage
 
