@@ -1,0 +1,13 @@
+{
+  "name": "inspect-location-marker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A dependency-free DevTools console helper for opening manually supplied coordinates as an OpenStreetMap marker.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED"
+}
