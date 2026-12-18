@@ -1,0 +1,16 @@
+{
+  "name": "gartic-autodraw",
+  "version": "1.0.0",
+  "description": "Gartic AutoDraw — image painter + WebSocket inspector for garticphone.com",
+  "private": true,
+  "scripts": {
+    "test": "node tests/core.test.js && node tests/ui.smoke.js",
+    "test:core": "node tests/core.test.js",
+    "test:ui": "node tests/ui.smoke.js",
+    "demo": "python3 -m http.server 8080"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "jsdom": "^24.0.0"
+  }
+}
